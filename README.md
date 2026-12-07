@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/dock-live.svg" alt="Agent Dock panel: a mission at 42%, one lane per helper with its model badge (Opus, Sonnet, Haiku, Codex), progress bars, time and tokens" width="640">
+  <img src="assets/dock-live.svg" alt="Agent Dock panel: a mission in progress, one lane per helper with its model badge (Opus, Sonnet, Haiku, Codex), progress bars, time and tokens" width="640">
 </p>
 
 <h1 align="center">Agent Dock</h1>
