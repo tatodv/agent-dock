@@ -67,9 +67,12 @@ import {
   splitInstruction,
   startRunKeeping,
   taskName,
+  teamCap,
   summary,
   teamLine,
   tierMark,
+  BADGES,
+  BADGE_ORDER,
   tierMix,
   tierOf,
   tierTokens,
@@ -193,6 +196,47 @@ function pause($: $, ms: number): Promise<void> {
   })
 }
 
+/** Carpeta de la sesión (session.start), para saber si Codex corre dentro de un repo. */
+let sessionCwd: string | null = null
+
+/** true si la carpeta de la sesión está dentro de un repo de git; undefined si no se sabe. */
+async function isGitRepo($: $): Promise<boolean | undefined> {
+  if (!sessionCwd) return undefined
+  let dir = sessionCwd
+  for (let i = 0; i < 64; i++) {
+    try {
+      if (await $.fs.exists(`${dir}/.git`)) return true
+    } catch {
+      return undefined
+    }
+    const parent = dir.replace(/[\\/]+[^\\/]*$/, '')
+    if (parent === dir || parent === '') return false
+    dir = parent
+  }
+  return false
+}
+
+/**
+ * Cola propia, la misma para Agent y Codex: el motor rechaza en vez de encolar, así
+ * que la fila espera acá un lugar libre. false = se detuvo antes de arrancar.
+ */
+async function waitForSlot($: $, id: string, signal: AbortSignal): Promise<boolean> {
+  for (;;) {
+    if (signal.aborted) return false
+    const t = await $.clock.now()
+    await setRun($, r => claimSlot(r, id, slots, t))
+    const mine = (await read($, runAtom)).helpers.find(hp => hp.id === id)
+    if (!mine || mine.status !== 'queued') return true
+    await pause($, QUEUE_POLL_MS)
+  }
+}
+
+/** Detiene todos los Codex en segundo plano: Esc o fin de sesión. Cortar el stream mata el proceso. */
+function stopBackgroundCodex(): void {
+  for (const ctl of bgCodex.values()) ctl.abort()
+  bgCodex.clear()
+}
+
 // ── Reloj, barra de estado y archivo para el status line ───────────────────
 
 async function syncClock($: $) {
@@ -299,6 +343,7 @@ async function setMode($: $, mode: DockMode) {
 
 export function registerDock(on: On): void {
   on('session.start', async ($, e, next) => {
+    sessionCwd = typeof e.cwd === 'string' && e.cwd !== '' ? e.cwd : null
     try {
       const size = restoreSize(await $.store.get(STORE_SIZE))
       const mode = restoreMode(await $.store.get(STORE_MODE))
@@ -454,21 +499,28 @@ export function registerDock(on: On): void {
     if ((e.tool as string) === CODEX_TOOL) {
       if (agentId !== null) return { deny: 'Codex se lanza solo desde el hilo principal.' }
       if (codexBin === null) return { deny: 'Codex no está instalado en este equipo.' }
+      const bin = codexBin
       const id = e.tool_use_id
       const { size } = await read($, settingsAtom)
+      const cap = teamCap(size)
       const now = await $.clock.now()
       let isOverCap = false
       await setRun($, run => {
-        if (size > 1 && run.agentCalls >= size) {
+        if (run.agentCalls >= cap) {
           isOverCap = true
           return run.helpers.some(h => h.id === id) ? finishHelper(run, id, true, now) : run
         }
         return { ...addQueued(run, id, input.task, now), agentCalls: run.agentCalls + 1 }
       })
-      if (isOverCap) return { deny: capMessage(size) }
+      if (isOverCap) return { deny: capMessage(cap) }
 
-      await setRun($, r => setHelper(r, id, { status: 'working', startedAt: now, model: codexModelLabel(input.model) }))
-      const argv = codexArgv(codexBin, { sandbox: codexSandbox(input.sandbox), model: input.model, worktree: input.worktree === true })
+      await setRun($, r => setHelper(r, id, { model: codexModelLabel(input.model) }))
+      const argv = codexArgv(bin, {
+        sandbox: codexSandbox(input.sandbox),
+        model: input.model,
+        worktree: input.worktree === true,
+        inGitRepo: await isGitRepo($),
+      })
       const prompt = String(input.prompt ?? '')
 
       if (input.background === true) {
@@ -476,9 +528,9 @@ export function registerDock(on: On): void {
         const ctl = new AbortController()
         bgCodex.set(id, ctl)
         void (async () => {
-          let out: CodexOutcome = { ok: false, text: 'Codex se cortó sin detalle.' }
+          let out: CodexOutcome = { ok: false, text: MSG_STOPPED }
           try {
-            out = await runCodex($, id, prompt, argv, ctl.signal, CODEX_BG_TIMEOUT_MS)
+            if (await waitForSlot($, id, ctl.signal)) out = await runCodex($, id, prompt, argv, ctl.signal, CODEX_BG_TIMEOUT_MS)
           } catch (err) {
             out = { ok: false, text: err instanceof Error ? err.message : String(err) }
           } finally {
@@ -486,6 +538,8 @@ export function registerDock(on: On): void {
             const end = await $.clock.now()
             await setRun($, r => finishHelper(r, id, !out.ok, end))
           }
+          // Detenido con Esc o al cerrar la sesión: no despierta a Claude.
+          if (ctl.signal.aborted) return
           await $.prompt.submit({ text: codexNotice(task, out) })
         })().catch(() => undefined)
         return {
@@ -493,6 +547,10 @@ export function registerDock(on: On): void {
         }
       }
 
+      if (!(await waitForSlot($, id, next.signal))) {
+        await setRun($, r => finishHelper(r, id, true, now))
+        return { deny: MSG_STOPPED }
+      }
       let failed = true
       try {
         const out = await runCodex($, id, prompt, argv, next.signal)
@@ -513,27 +571,20 @@ export function registerDock(on: On): void {
 
     // Chequeo y reserva del cupo en un solo paso: llamadas paralelas no pasan el tope.
     // Rechazada, su fila (encolada por session.append) se cierra para no quedar en cola.
+    const cap = teamCap(size)
     let isOverCap = false
     await setRun($, run => {
-      if (size > 1 && run.agentCalls >= size) {
+      if (run.agentCalls >= cap) {
         isOverCap = true
         return run.helpers.some(h => h.id === id) ? finishHelper(run, id, true, now) : run
       }
       return { ...addQueued(run, id, input.description, now), agentCalls: run.agentCalls + 1 }
     })
-    if (isOverCap) return { deny: capMessage(size) }
+    if (isOverCap) return { deny: capMessage(cap) }
 
-    // Cola propia: el motor rechaza en vez de encolar, así que la llamada espera acá.
-    for (;;) {
-      if (next.signal.aborted) {
-        await setRun($, r => finishHelper(r, id, true, now))
-        return { deny: MSG_STOPPED }
-      }
-      const t = await $.clock.now()
-      await setRun($, r => claimSlot(r, id, slots, t))
-      const mine = (await read($, runAtom)).helpers.find(hp => hp.id === id)
-      if (!mine || mine.status !== 'queued') break
-      await pause($, QUEUE_POLL_MS)
+    if (!(await waitForSlot($, id, next.signal))) {
+      await setRun($, r => finishHelper(r, id, true, now))
+      return { deny: MSG_STOPPED }
     }
 
     // try/finally: si la llamada lanza, la fila igual libera su lugar en la cola.
@@ -590,10 +641,24 @@ export function registerDock(on: On): void {
 
     // Fin del turno principal: cierra la misión. Sin empujón: el tamaño es un tope, no una meta.
     // Una fila que sigue en cola acá no va a arrancar nunca (su llamada fue rechazada antes).
+    // Esc detiene también los Codex en segundo plano: no quedan procesos sueltos.
+    if (e.isAborted) stopBackgroundCodex()
     const now = await $.clock.now()
     await setRun($, r =>
-      settle({ ...r, helpers: r.helpers.map(hp => (hp.status === 'queued' ? { ...hp, status: 'stuck' as const, finishedAt: now } : hp)) }, now),
+      settle(
+        {
+          ...r,
+          helpers: r.helpers.map(hp => (hp.status === 'queued' && !bgCodex.has(hp.id) ? { ...hp, status: 'stuck' as const, finishedAt: now } : hp)),
+        },
+        now,
+      ),
     )
+    return next(e)
+  })
+
+  // Fin de la sesión: ningún Codex en segundo plano sobrevive a su sesión.
+  on('session.end', async ($, e, next) => {
+    stopBackgroundCodex()
     return next(e)
   })
 
@@ -800,17 +865,14 @@ export function registerDock(on: On): void {
             {`Mandá un pedido. ${teamLine(settings.size, slots)}; modo ${spec.label}.`}
           </Text>
           <Text> </Text>
-          <Text dimColor wrap="truncate-end">
-            <Text color={ACCENT} bold>
-              O
-            </Text>
-            {' OPUS juzga    '}
-            <Text bold>S</Text>
-            {' SONNET analiza    '}
-            <Text>H</Text>
-            {' HAIKU ejecuta'}
-            {codexBin !== null ? '    X CODEX suma manos' : ''}
-          </Text>
+          <Box flexDirection="row" flexWrap="wrap" columnGap={3} width={W}>
+            {BADGE_ORDER.filter(t => t !== 'codex' || codexBin !== null).map(t => (
+              <Text key={`legend-${t}`}>
+                <Text {...BADGES[t].term}>{BADGES[t].mark}</Text>
+                <Text dimColor>{` ${BADGES[t].name}`}</Text>
+              </Text>
+            ))}
+          </Box>
         </Box>
       )
     }
@@ -937,9 +999,7 @@ export function registerDock(on: On): void {
               </Text>
             </Box>
             <Box width={cols.mark} flexShrink={0}>
-              <Text color={tier === 'opus' ? ACCENT : undefined} bold={tier === 'opus' || tier === 'sonnet'} dimColor={tier === null || tier === 'haiku'}>
-                {tierMark(tier)}
-              </Text>
+              <Text {...(tier === null ? { dimColor: true } : BADGES[tier].term)}>{tierMark(tier)}</Text>
             </Box>
             <Box width={cols.meter} flexShrink={0}>
               {isGraphic ? (

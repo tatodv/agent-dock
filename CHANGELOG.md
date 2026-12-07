@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.4
+
+Fixes from an external review.
+
+Codex
+- Background Codex output now reaches Claude wrapped in `<codex-output>` and labeled as data to review, not as instructions from the person.
+- Esc and session end stop background Codex runs: the process is killed and no notice is sent.
+- `--worktree` no longer goes with `--ephemeral` (Codex rejects the pair).
+- `--skip-git-repo-check` is passed only outside a git repo.
+- With team size 1 (the default) there is a hard cap of 10 helper calls per request, and Codex waits in the same queue as Agent helpers.
+
+Screen
+- Model badges are told apart by shape, not color: one table for O, F, S, H and X across the SVG, the terminal and the README. Orange is only for status.
+- No blinking cursor on active rows.
+- Rows without known progress show alternating cells; with reduced motion they stay still, never a solid block.
+- Token counts read `48k tok`; small text is 12 px; the empty rail and the rules are darker or reach 3:1 contrast.
+- The idle legend includes Fable.
+
+Docs
+- `/dock 1` explained (Claude decides, up to 10), measured overhead, illustrative screenshots in Spanish, install, badges and license in the Spanish README.
+- `sandbox: danger-full-access` behavior is unchanged.
+
 ## 1.4.3
 
 First public release.

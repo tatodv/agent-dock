@@ -9,6 +9,8 @@
 import type { DockHelper, DockRun } from '../types'
 import {
   ACCENT,
+  BADGES,
+  BADGE_ORDER,
   RED,
   type Tier,
   clock,
@@ -34,8 +36,10 @@ const PAD_Y = 14
 const BG = '#0C0D0A'
 const INK = '#E7E2D4'
 const DIM = '#878377'
-const FAINT = '#2E2D28'
-const TRACK = '#23221E'
+/** Reglas y celdas vacías en contorno: 3,06:1 contra el fondo (mínimo 3:1 para gráficos). */
+const FAINT = '#625F57'
+/** Riel vacío de las barras. */
+const TRACK = '#3A3933'
 const STATUS_ES = { queued: 'en cola', working: 'trabajando', done: 'hecho', stuck: 'trabado' } as const
 const TIER_ES: Record<Tier, string> = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', fable: 'Fable', codex: 'Codex', other: 'otro' }
 
@@ -55,14 +59,14 @@ const STYLE = `
 text { font-family: ${FONT}; font-size: ${FS}px; fill: ${INK}; white-space: pre; }
 .dim { fill: ${DIM}; } .acc { fill: ${ACCENT}; } .red { fill: ${RED}; } .bg { fill: ${BG}; } .b { font-weight: 700; }
 .big { font-size: 30px; font-weight: 700; letter-spacing: -1px; }
-.sm { font-size: 10.5px; letter-spacing: .6px; }
+.sm { font-size: 12px; letter-spacing: .4px; }
 .blink { animation: blink 1.05s steps(1) infinite; }
 .pulse { animation: pulse 1.4s ease-in-out infinite; }
 .sweep { animation: sweep 1.6s linear infinite; transform-box: fill-box; }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes sweep { from { transform: translateX(-120%); } to { transform: translateX(420%); } }
-@media (prefers-reduced-motion: reduce) { .blink, .pulse, .sweep { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .blink, .pulse { animation: none; } .sweep { display: none; } }
 `
 
 type Svg = { source: string; alt: string; width: number; height: number }
@@ -101,25 +105,44 @@ function segments(x: number, y: number, w: number, h: number, n: number, fills: 
   return out
 }
 
-/** Insignia del modelo: Opus naranja lleno, Sonnet tinta llena, Haiku contorno, Codex punteado. */
+/** Barra indeterminada en celdas: alternadas tenues, más una banda que se mueve (oculta con reduce). */
+function indeterminate(x: number, y: number, w: number, h: number, n: number): string {
+  const gap = 2
+  const cw = (w - gap * (n - 1)) / n
+  let out = ''
+  for (let i = 0; i < n; i++) {
+    const cx = x + i * (cw + gap)
+    out += `<rect x="${f(cx)}" y="${f(y)}" width="${f(cw)}" height="${h}" fill="${i % 2 === 0 ? ACCENT : TRACK}"${i % 2 === 0 ? ' fill-opacity=".35"' : ''}/>`
+  }
+  let band = ''
+  for (let i = 0; i < 3; i++) band += `<rect x="${f(i * (cw + gap))}" width="${f(cw)}" height="${h}" fill="${ACCENT}"/>`
+  out += `<svg x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${h}" overflow="hidden"><g class="sweep">${band}</g></svg>`
+  return out
+}
+
+/** Insignia del modelo, de la tabla BADGES: forma propia en tinta, nunca el naranja del estado. */
 function badge(x: number, y: number, tier: Tier | null, size = 15): string {
   const letter = tierMark(tier)
   const cx = x + size / 2
+  const cy = y + size / 2
   const ty = y + size * 0.74
-  const box = (fill: string, stroke: string) =>
-    `<rect x="${f(x + 0.5)}" y="${f(y + 0.5)}" width="${size - 1}" height="${size - 1}" fill="${fill}" stroke="${stroke}"/>`
-  switch (tier) {
-    case 'opus':
-      return box(ACCENT, ACCENT) + text(cx, ty, letter, 'b bg', 'middle')
-    case 'sonnet':
-    case 'fable':
-      return box(INK, INK) + text(cx, ty, letter, 'b bg', 'middle')
-    case 'codex':
-      return `<rect x="${f(x + 0.5)}" y="${f(y + 0.5)}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${INK}" stroke-dasharray="2 1.5"/>` + text(cx, ty, letter, 'b', 'middle')
-    case 'haiku':
-      return box('none', DIM) + text(cx, ty, letter, 'b', 'middle')
+  const r = size / 2 - 0.5
+  const square = (fill: string, stroke: string, extra = '') =>
+    `<rect x="${f(x + 0.5)}" y="${f(y + 0.5)}" width="${size - 1}" height="${size - 1}" fill="${fill}" stroke="${stroke}"${extra}/>`
+  const circle = (fill: string, stroke: string) => `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="${fill}" stroke="${stroke}"/>`
+  switch (tier === null ? 'none' : BADGES[tier].shape) {
+    case 'square':
+      return square(INK, INK) + text(cx, ty, letter, 'b bg', 'middle')
+    case 'circle':
+      return circle(INK, INK) + text(cx, ty, letter, 'b bg', 'middle')
+    case 'outline':
+      return square('none', INK, ' stroke-width="1.5"') + text(cx, ty, letter, 'b', 'middle')
+    case 'ring':
+      return circle('none', INK) + text(cx, ty, letter, '', 'middle')
+    case 'dashed':
+      return square('none', INK, ' stroke-dasharray="2 1.5"') + text(cx, ty, letter, 'b', 'middle')
     default:
-      return box('none', FAINT) + text(cx, ty, '·', 'dim', 'middle')
+      return square('none', FAINT) + text(cx, ty, '·', 'dim', 'middle')
   }
 }
 
@@ -127,7 +150,7 @@ function badge(x: number, y: number, tier: Tier | null, size = 15): string {
 function topBar(width: number, y: number, modeLabel: string, status: { kind: 'live' | 'done' | 'idle'; clock?: string }): string {
   let out = `<rect x="${PAD_X}" y="${f(y + 3)}" width="9" height="9" fill="${ACCENT}" transform="rotate(45 ${PAD_X + 4.5} ${y + 7.5})"/>`
   out += text(PAD_X + 18, y + 12, 'AGENT DOCK', 'b sm')
-  const mx = PAD_X + 18 + 11 * 7.2
+  const mx = PAD_X + 18 + 10 * 7.8 + 10
   const mw = [...modeLabel].length * CW + 12
   out += `<rect x="${f(mx)}" y="${y}" width="${f(mw)}" height="16" fill="${INK}"/>` + text(mx + 6, y + 12, modeLabel, 'b bg sm')
   const right = width - PAD_X
@@ -152,19 +175,20 @@ export function idleScreen(opts: { cols: number; modeLabel: string; cap: number;
   body += text(PAD_X, y, '$', 'acc b') + text(PAD_X + 2 * CW, y, 'esperando un pedido', 'dim')
   body += `<rect x="${f(PAD_X + 22 * CW)}" y="${y - 11}" width="${f(CW)}" height="14" fill="${ACCENT}" class="blink"/>`
   y += 22
-  const legend: [Tier, string][] = [
-    ['opus', 'juzga'],
-    ['sonnet', 'analiza'],
-    ['haiku', 'ejecuta'],
-  ]
-  if (opts.hasCodex) legend.push(['codex', 'codex'])
+  const legend = BADGE_ORDER.filter(t => t !== 'codex' || opts.hasCodex)
   let x = PAD_X
-  for (const [tier, word] of legend) {
+  for (const tier of legend) {
+    const word = BADGES[tier].name
+    const w = 21 + [...word].length * 7.4 + 16
+    if (x > PAD_X && x + w > width - PAD_X) {
+      x = PAD_X
+      y += 22
+    }
     body += badge(x, y - 11, tier) + text(x + 21, y, word, 'dim sm')
-    x += 21 + [...word].length * 6.6 + 16
+    x += w
   }
   const capText = opts.cap > 1 ? `≤ ${opts.cap}` : 'auto'
-  if (x + [...capText].length * 6.6 < width - PAD_X) body += text(width - PAD_X, y, capText, 'dim sm', 'end')
+  if (x + [...capText].length * 7.4 < width - PAD_X) body += text(width - PAD_X, y, capText, 'dim sm', 'end')
   y += 16
   const alt = `Agent Dock en espera, modo ${opts.modeLabel}${opts.cap > 1 ? `, hasta ${opts.cap} ayudantes` : ''}.`
   return wrap(width, Math.ceil(y + PAD_Y - 4), body, alt)
@@ -217,7 +241,7 @@ export function missionScreen(run: DockRun, opts: ScreenOptions): Svg {
     if (t) n.set(t, (n.get(t) ?? 0) + 1)
   }
   const tok = tierTokens(run)
-  const tokText = tok.total > 0 ? `Σ ${formatTokens(tok.total)}` : ''
+  const tokText = tok.total > 0 ? `Σ ${formatTokens(tok.total)} tok` : ''
   const right = width - PAD_X
   if (tokText) body += text(right, y, tokText, 'dim', 'end')
   const present = tiers.filter(t => n.has(t))
@@ -237,7 +261,7 @@ export function missionScreen(run: DockRun, opts: ScreenOptions): Svg {
   // ── Carriles ──
   const LANE = 24
   const barW = Math.max(48, Math.min(150, Math.floor(inner * 0.24)))
-  const timeW = 6 * CW
+  const timeW = 8 * CW
   const nameX = PAD_X + 24
   const barX = right - timeW - 10 - barW
   const nameCells = Math.max(6, Math.floor((barX - 12 - nameX) / CW))
@@ -249,20 +273,20 @@ export function missionScreen(run: DockRun, opts: ScreenOptions): Svg {
     const isStuck = h.status === 'stuck'
     if (isWorking) body += `<rect x="${PAD_X - 8}" y="${ly + 2}" width="2" height="${LANE - 6}" fill="${ACCENT}"/>`
     body += badge(PAD_X, ly + 3, tier)
-    const name = cells(h.task, nameCells - (isWorking ? 2 : 0))
+    const name = cells(h.task, nameCells)
     body += text(nameX, ly + 15, name, isStuck ? 'red' : isWorking ? 'b' : isQueued ? 'dim' : '')
-    if (isWorking) body += `<rect x="${f(nameX + ([...name].length + 1) * CW)}" y="${ly + 5}" width="${f(CW * 0.55)}" height="12" fill="${ACCENT}" class="blink"/>`
 
     const SEG = 12
     const m = meterCells(h, SEG, 0)
     const color = isStuck ? RED : isWorking ? ACCENT : INK
     if (isWorking && !h.hasReported) {
-      body += segments(barX, ly + 8, barW, 8, SEG, [])
-      body += `<svg x="${f(barX)}" y="${ly + 8}" width="${barW}" height="8" overflow="hidden"><rect width="${f(barW / 4)}" height="8" fill="${ACCENT}" class="sweep"/></svg>`
+      // Sin avance conocido: celdas alternadas tenues (indeterminado, nunca un bloque que
+      // parezca un porcentaje) y, si hay movimiento, una banda de tres celdas que recorre.
+      body += indeterminate(barX, ly + 8, barW, 8, SEG)
     } else {
       body += segments(barX, ly + 8, barW, 8, SEG, [{ from: m.offset, to: m.offset + m.fill, color }], isQueued)
     }
-    const tail = isStuck ? '✕' : h.status === 'done' && h.usage ? formatTokens(totalTokens(h.usage)) : isQueued ? '' : clock(helperElapsed(h, now))
+    const tail = isStuck ? '✕' : h.status === 'done' && h.usage ? `${formatTokens(totalTokens(h.usage))} tok` : isQueued ? '' : clock(helperElapsed(h, now))
     body += text(right, ly + 15, tail, isStuck ? 'red b' : 'dim', 'end')
   })
   y += run.helpers.length * LANE + 4
