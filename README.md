@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="assets/dock-live.svg" alt="Illustrative Agent Dock screen: a mission in progress, one lane per helper with its model badge (Opus, Sonnet, Haiku, Codex), progress bars, time and tokens. Demo data; the interface is in Spanish" width="640"><br>
-  <sub>Illustrative screen with demo data. The interface is in Spanish.</sub>
+  <img src="assets/dock-live.svg" alt="Illustrative Agent Dock screen: a mission in progress, one lane per helper with its model badge (Opus, Sonnet, Haiku, Codex), progress bars, time and tokens. Demo data" width="640"><br>
+  <sub>Illustrative screen with demo data. Task names come from your conversation; the panel's own labels are in Spanish.</sub>
 </p>
 
 <h1 align="center">Agent Dock</h1>
@@ -28,7 +28,7 @@ When Claude splits a task across helpers, you usually see a wall of tool calls a
 - **Built for the terminal and the desktop app.** In the terminal it is a monospace table. In the desktop app, VS Code and mobile it is a graphic terminal screen (SVG), with AA contrast and no animation when "reduce motion" is on.
 
 <p align="center">
-  <img src="assets/dock-idle.svg" alt="Illustrative Agent Dock screen at rest: waiting for a request, with the model legend" width="640">
+  <img src="assets/dock-idle.svg" alt="Illustrative Agent Dock screen at rest: waiting for a request (esperando un pedido), with the model legend" width="640">
 </p>
 
 ## Install
