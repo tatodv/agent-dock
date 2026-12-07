@@ -88,6 +88,6 @@ TOKENS 48k   H 48k
 ## Validar
 
 ```sh
-claude plugin validate ~/claude-mods/agent-dock
-claude plugin test ~/claude-mods/agent-dock
+claude plugin validate .
+claude plugin test .
 ```
