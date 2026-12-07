@@ -29,7 +29,11 @@ Estilo: brutalismo de terminal + minimalismo editorial. Tinta del terminal y un 
 | **HAIKU** | `h` | Todos los ayudantes en Haiku: lo más barato. |
 | **MISMO** | `m` | Todos los ayudantes en tu mismo modelo. |
 
-El modo se aplica en el hook `agent.spawn`, así que vale aunque Claude se olvide de poner `model`. Los forks, los teammates y los agentes reanudados no se tocan; un workflow que ya eligió modelo tampoco. También: `/dock auto|optimo|ahorro|haiku|mismo`.
+El modo se aplica en el hook `agent.spawn`, así que vale aunque Claude se olvide de poner `model`. Los forks, los teammates y los agentes reanudados no se tocan; un workflow que ya eligió modelo tampoco. También: `/dock auto|optimo|ahorro|haiku|mismo` (o sus nombres en inglés: `optimal`, `lean`, `same`).
+
+## Idioma
+
+La interfaz viene en inglés y pasa a español sola si el sistema está en español (`LANG`, `LC_ALL` o `LC_MESSAGES` empiezan con `es`). `/dock es` o `/dock en` la cambia y queda guardado. Lo que lee Claude (el bloque de contexto, las herramientas y los avisos de Codex) va siempre en inglés. Los atajos del panel en español son los de la tabla; en inglés: `a` AUTO, `o` OPTIMAL, `l` LEAN, `h` HAIKU, `s` SAME.
 
 ## En la app de escritorio
 
@@ -72,7 +76,7 @@ Si la CLI de Codex está instalada (`codex --version` responde), el dock registr
 - Aparece con la insignia **X**, su avance por pasos y sus tokens reales de Codex (no gasta tokens de Claude).
 - Cuenta para el tope del equipo y espera en la misma cola que los ayudantes de Agent. En primer plano se corta a los 20 minutos; en segundo plano, a los 60, y su fila sobrevive a un pedido nuevo.
 - Esc y cerrar la sesión cortan los dos, también los de segundo plano (su proceso se mata y no llega aviso).
-- El resultado de segundo plano llega envuelto en `<codex-output>` y rotulado como datos para revisar, no como instrucciones de la persona.
+- El resultado de segundo plano llega envuelto en `<codex-output>` y rotulado (en inglés) como datos para revisar, no como instrucciones de la persona.
 - Si falla, la fila queda trabada y Claude recibe el error.
 - Riesgo: `danger-full-access` deja a Codex correr comandos sin sandbox. Claude solo debe pedirlo cuando hace falta; es lo mismo que ya hacía a mano por Bash.
 - Requiere la CLI de Claude Code (o la app de escritorio, que la usa): `$.process` no existe en las superficies remotas.
@@ -112,7 +116,7 @@ TOKENS 48k   H 48k
 
 ## Estado compartido
 
-`$.state` bajo `agent-dock`: `settings` (`size`, `mode`), `run` (`job`, `phase`, `helpers[] { task, status, percent, model, usage, … }`, `agentCalls`) y `tick`. El contrato está en `types/index.d.ts`.
+`$.state` bajo `agent-dock`: `settings` (`size`, `mode`, `lang`), `run` (`job`, `phase`, `helpers[] { task, status, percent, model, usage, … }`, `agentCalls`) y `tick`. El contrato está en `types/index.d.ts`.
 
 ## Validar
 

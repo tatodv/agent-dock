@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+English interface.
+
+- The panel, the graphic screen, the status bar and `/dock` replies are in English by default. They switch to Spanish when the system locale is Spanish (`LANG`, `LC_ALL` or `LC_MESSAGES` starting with `es`), or with `/dock es`; `/dock en` switches back. The choice is remembered.
+- Mode names in English: AUTO, OPTIMAL, LEAN, HAIKU, SAME. The Spanish names (`optimo`, `ahorro`, `mismo`) still work.
+- Everything Claude reads is English: tool descriptions, the team-cap message, Codex errors and the Codex notice.
+- Code comments and test names are in English.
+- README: what the plugin runs, reads and writes; screenshots in English.
+- Shared state: `settings.lang` (`'en' | 'es'`).
+
 ## 1.4.4
 
 Fixes from an external review.

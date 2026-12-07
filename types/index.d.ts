@@ -1,9 +1,9 @@
-// Contrato del estado de Agent Dock. Otros mods pueden leerlo con
+// Agent Dock state contract. Other mods can read it with
 // $.state.get({ plugin: 'agent-dock', key: 'run' }).
 
 export type DockHelperStatus = 'queued' | 'working' | 'done' | 'stuck'
 
-/** Tokens reales del ayudante al terminar (suma de todas sus llamadas). */
+/** Real helper tokens when it finishes (sum of all its calls). */
 export type DockUsage = {
   input: number
   output: number
@@ -12,36 +12,40 @@ export type DockUsage = {
 }
 
 export type DockHelper = {
-  /** tool_use_id de la llamada a Agent. */
+  /** tool_use_id of the Agent call. */
   id: string
-  /** Descripción tal como la escribió Claude (para unir con $.agent.list). */
+  /** Description as Claude wrote it (to join with $.agent.list). */
   description: string
-  /** Nombre corto visible (3 a 5 palabras). */
+  /** Short visible name (3 to 5 words). */
   task: string
   status: DockHelperStatus
   percent: number
   hasReported: boolean
-  /** id del loop del subagente, una vez conocido. */
+  /** id of the subagent's loop, once known. */
   agentId: string | null
-  /** Modelo con el que arrancó (alias o id), una vez conocido. */
+  /** Model it started with (alias or id), once known. */
   model: string | null
-  /** Tokens que gastó, cuando terminó. */
+  /** Tokens it spent, when it finished. */
   usage: DockUsage | null
   startedAt: number | null
   finishedAt: number | null
 }
 
 /**
- * auto: Claude decide cuántos ayudantes y qué modelo, con Codex de apoyo ·
- * smart: Óptimo, cada modelo para lo suyo (Opus juzga, Sonnet analiza, Haiku ejecuta) ·
- * lean: Ahorro, Haiku por defecto y Sonnet como techo · fast: todo Haiku · same: todo tu modelo
+ * auto: Claude decides how many helpers and which model, with Codex as support ·
+ * smart: Optimal, each model for its job (Opus judges, Sonnet analyzes, Haiku executes) ·
+ * lean: Savings, Haiku by default and Sonnet as the ceiling · fast: all Haiku · same: all your model
  */
 export type DockMode = 'auto' | 'smart' | 'lean' | 'fast' | 'same'
+
+/** UI language: English by default, Spanish if the system is in Spanish or with /dock es. */
+export type DockLang = 'en' | 'es'
 
 export type DockSettings = {
   size: number
   mode: DockMode
-  /** Tamaño > 20 esperando confirmación en el panel. */
+  lang: DockLang
+  /** Size > 20 waiting for confirmation in the panel. */
   pendingSize: number | null
   isCustomOpen: boolean
 }
@@ -52,7 +56,7 @@ export type DockRun = {
   startedAt: number | null
   finishedAt: number | null
   helpers: DockHelper[]
-  /** Llamadas a Agent que pasaron el tope en este pedido. */
+  /** Calls to Agent that went past the cap in this request. */
   agentCalls: number
 }
 

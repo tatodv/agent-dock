@@ -1,6 +1,6 @@
 <p align="center">
   <img src="assets/dock-live.svg" alt="Illustrative Agent Dock screen: a mission in progress, one lane per helper with its model badge (Opus, Sonnet, Haiku, Codex), progress bars, time and tokens. Demo data" width="640"><br>
-  <sub>Illustrative screen with demo data. Task names come from your conversation; the panel's own labels are in Spanish.</sub>
+  <sub>Illustrative screen with demo data.</sub>
 </p>
 
 <h1 align="center">Agent Dock</h1>
@@ -28,7 +28,7 @@ When Claude splits a task across helpers, you usually see a wall of tool calls a
 - **Built for the terminal and the desktop app.** In the terminal it is a monospace table. In the desktop app, VS Code and mobile it is a graphic terminal screen (SVG), with AA contrast and no animation when "reduce motion" is on.
 
 <p align="center">
-  <img src="assets/dock-idle.svg" alt="Illustrative Agent Dock screen at rest: waiting for a request (esperando un pedido), with the model legend" width="640">
+  <img src="assets/dock-idle.svg" alt="Illustrative Agent Dock screen at rest: waiting for a request, with the model legend" width="640">
 </p>
 
 ## Install
@@ -52,10 +52,11 @@ Codex is optional. If `codex --version` works on your machine, the dock offers i
 | `/dock 10` | Cap the team at 10 helpers per request (1 to 100; over 20 asks to confirm) |
 | `/dock 1` | Default: Claude decides how many helpers, up to 10 per request |
 | `/dock auto` | Claude decides how many helpers and which model each one gets (default) |
-| `/dock optimo` | Your model orchestrates; Haiku for mechanical work, Sonnet for judgment, Opus only for high-stakes verdicts |
-| `/dock ahorro` | Save mode: helpers on Haiku, Sonnet only when asked, Opus capped to Sonnet |
+| `/dock optimal` | Your model orchestrates; Haiku for mechanical work, Sonnet for judgment, Opus only for high-stakes verdicts |
+| `/dock lean` | Lean mode: helpers on Haiku, Sonnet only when asked, Opus capped to Sonnet |
 | `/dock haiku` | Every helper on Haiku, the cheapest option |
-| `/dock mismo` | Every helper on your own model |
+| `/dock same` | Every helper on your own model |
+| `/dock en` · `/dock es` | Interface language: English or Spanish |
 
 On graphic surfaces the same controls sit under the screen: mode chips and a `− ≤10 +` stepper.
 
@@ -90,12 +91,21 @@ Codex output comes back to Claude wrapped in `<codex-output>` and labeled as dat
 
 ## Good to know
 
-- **Interface language.** The panel and messages are in Spanish. The README for the internals is in [Spanish](README.es.md).
+- **Interface language.** English by default, Spanish when your system locale is Spanish (`LANG=es_…`). `/dock en` or `/dock es` switches it and remembers the choice. Everything Claude reads (routing note, tool descriptions, Codex notices) is always English. There is also a [README in Spanish](README.es.md).
 - **Overhead.** Each request carries a routing note: about 100 to 300 tokens without Codex, 400 to 600 with Codex, depending on mode and cap (estimated from its length). Fold the dock with `/dock` when you do not need it.
 - **Progress.** A Codex run's percentage is estimated from its steps. Subagents show a moving bar unless they report progress themselves.
 - **Codex with `danger-full-access`.** That runs Codex commands without a sandbox. Claude is told to ask for it only when it needs network, ssh or files outside the folder; check what it changed before relying on it.
 - **Local only.** Codex needs a local Claude Code (CLI or desktop app). The dock itself makes no network requests.
 - **Status line.** The dock writes `~/.claude/agent-dock/agents-now/<session>.json` with `{ "agents": N }`, so a custom status line can show how many helpers are running.
+
+## What it runs, reads and writes
+
+Everything happens on your machine. The dock makes no network requests of its own.
+
+- **Runs:** at session start, `codex --version` (and the same from `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`) to find the Codex CLI. When Claude calls the `codex` tool, `codex exec --json` in your session folder, with the prompt on stdin and the sandbox Claude chose. Codex itself talks to OpenAI with your own Codex login; the dock does not see or send credentials.
+- **Reads:** the environment variables `HOME` / `USERPROFILE`, `LANG` / `LC_ALL` / `LC_MESSAGES` (interface language), `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` and `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` (queue size), and whether a `.git` folder exists above the session folder.
+- **Writes:** `~/.claude/agent-dock/agents-now/<session>.json` with `{ "agents": N, "updatedAt": … }` for status lines, and its own settings (team size, mode, language) in Claude Code's plugin store.
+- **Adds to each request:** the routing note described above, as context for Claude.
 
 ## Develop
 

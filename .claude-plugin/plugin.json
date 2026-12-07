@@ -1,6 +1,6 @@
 {
   "name": "agent-dock",
-  "version": "1.4.4",
+  "version": "1.5.0",
   "description": "Mission control for Claude Code helpers: every subagent and Codex run in one panel, with its model, progress and token count. Routes each helper to the right model and caps the team.",
   "author": { "name": "tatodv", "url": "https://github.com/tatodv" },
   "homepage": "https://github.com/tatodv/agent-dock",

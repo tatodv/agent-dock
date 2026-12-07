@@ -7,7 +7,7 @@
       "name": "agent-dock",
       "source": "./",
       "description": "Mission control for Claude Code helpers: every subagent and Codex run in one panel, with its model, progress and token count.",
-      "version": "1.4.4"
+      "version": "1.5.0"
     }
   ]
 }
